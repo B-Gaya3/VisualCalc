@@ -7,6 +7,7 @@ import com.visualcalc.view.CalculatorView;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.input.KeyCode;
 import javafx.scene.paint.Color;
+import javafx.stage.Stage;
 
 import java.util.List;
 
@@ -23,7 +24,11 @@ import java.util.List;
  */
 public class CalculatorController {
 
+    private static final double COMPACT_WIDTH = 400;
+    private static final double EXPANDED_WIDTH = 800;
+
     private final CalculatorView view;
+    private final Stage stage;
     private final Calculator calculator = new Calculator();
     private final ExpressionEvaluator evaluator = new ExpressionEvaluator();
     private final GraphGenerator graphGenerator = new GraphGenerator();
@@ -32,12 +37,14 @@ public class CalculatorController {
     private double graphRange = 10.0;
     private String lastPlottedExpression = "x^2";
 
-    public CalculatorController(CalculatorView view) {
+    public CalculatorController(CalculatorView view, Stage stage) {
         this.view = view;
+        this.stage = stage;
         attachKeypadHandlers();
         attachKeyboardShortcuts();
         attachGraphHandlers();
         attachThemeToggle();
+        attachViewGraphToggle();
     }
 
     /**
@@ -174,6 +181,11 @@ public class CalculatorController {
         if (polynomial == null || polynomial.isBlank()) {
             return;
         }
+        if (polynomial.contains("=")) {
+            showError("Enter an expression only, e.g. x^2 (no '=' sign)");
+            return;
+        }
+
         GraphicsContext gc = view.getGraphCanvas().getGraphicsContext2D();
         double width = view.getGraphCanvas().getWidth();
         double height = view.getGraphCanvas().getHeight();
@@ -186,6 +198,11 @@ public class CalculatorController {
             points = graphGenerator.generatePoints(polynomial, -graphRange, graphRange, graphRange / 100.0);
         } catch (RuntimeException ex) {
             showError("Invalid graph expression");
+            return;
+        }
+
+        if (points.isEmpty()) {
+            showError("Nothing to plot — check your expression, e.g. x^2, 2*x+5, x^3-4*x");
             return;
         }
 
@@ -216,6 +233,29 @@ public class CalculatorController {
         gc.setLineWidth(1);
         gc.strokeLine(0, height / 2, width, height / 2); // x-axis
         gc.strokeLine(width / 2, 0, width / 2, height);  // y-axis
+    }
+
+    /**
+     * This is what makes the app open calculator-only and grow into the
+     * two-pane layout on demand. Toggling attaches/detaches the graph panel
+     * in the View (pure layout), then this Controller resizes the Stage to
+     * match — resizing the window is a "how the app presents itself"
+     * concern, which is why it lives here rather than in CalculatorView.
+     */
+    private void attachViewGraphToggle() {
+        view.getViewGraphToggle().setOnAction(e -> {
+            boolean expanding = view.getViewGraphToggle().isSelected();
+            view.showGraphPanel(expanding);
+            stage.setWidth(expanding ? EXPANDED_WIDTH : COMPACT_WIDTH);
+            view.getViewGraphToggle().setText(expanding ? "🔽 Hide Graph" : "📈 View Graph");
+
+            // First time the panel opens with nothing plotted yet, draw a
+            // default curve so the user isn't staring at a blank canvas.
+            if (expanding && view.getGraphInputField().getText().isBlank()) {
+                view.getGraphInputField().setText(lastPlottedExpression);
+                drawGraph(lastPlottedExpression);
+            }
+        });
     }
 
     private void attachThemeToggle() {

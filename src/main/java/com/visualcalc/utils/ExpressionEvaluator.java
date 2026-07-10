@@ -101,11 +101,21 @@ public class ExpressionEvaluator {
     }
 
     // term := factor (('*' | '/' | '%') factor)*
+    //
+    // We also support IMPLICIT multiplication: "9(3+1)" or "2sqrt(4)" mean
+    // the same as "9*(3+1)" and "2*sqrt(4)". We detect this by noticing the
+    // next token starts a new primary ('(' or "sqrt") with no operator in
+    // between, and treat that as an invisible '*' without consuming a token
+    // for it. This matters because GraphGenerator substitutes x with a
+    // parenthesized number, so "9x" becomes "9(-3.0)" -- without this,
+    // that would fail to parse.
     private double parseTerm() {
         double value = parseFactor();
-        while (position < tokens.size() && isMulDivMod(tokens.get(position))) {
-            String operator = tokens.get(position);
-            position++;
+        while (position < tokens.size() && (isMulDivMod(tokens.get(position)) || startsImplicitFactor(tokens.get(position)))) {
+            String operator = isMulDivMod(tokens.get(position)) ? tokens.get(position) : "*";
+            if (isMulDivMod(tokens.get(position))) {
+                position++;
+            }
             double next = parseFactor();
             switch (operator) {
                 case "*" -> value = value * next;
@@ -120,6 +130,10 @@ public class ExpressionEvaluator {
             }
         }
         return value;
+    }
+
+    private boolean startsImplicitFactor(String token) {
+        return token.equals("(") || token.equals("sqrt");
     }
 
     // factor := unary ('^' factor)?   -- right associative, so '^' recurses into itself

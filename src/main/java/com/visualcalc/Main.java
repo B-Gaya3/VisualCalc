@@ -26,15 +26,19 @@ public class Main extends Application {
         CalculatorView view = new CalculatorView();
 
         // The Controller wires itself to the View's buttons/fields in its
-        // constructor — we don't need to keep a reference to it here.
-        new CalculatorController(view);
+        // constructor. It also needs the Stage so it can resize the window
+        // when the graph panel is shown or hidden.
+        new CalculatorController(view, primaryStage);
 
-        Scene scene = new Scene(view.getRoot(), 760, 560);
+        // The app opens calculator-only (no graph/history panel attached
+        // yet), so the initial window is compact rather than the full
+        // two-pane width.
+        Scene scene = new Scene(view.getRoot(), 400, 600);
 
         primaryStage.setTitle("VisualCalc — Scientific Calculator & Graph Visualizer");
         primaryStage.setScene(scene);
-        primaryStage.setMinWidth(700);
-        primaryStage.setMinHeight(520);
+        primaryStage.setMinWidth(380);
+        primaryStage.setMinHeight(560);
         primaryStage.show();
     }
 
