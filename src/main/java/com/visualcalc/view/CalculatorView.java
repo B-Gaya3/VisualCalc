@@ -5,10 +5,10 @@ import javafx.geometry.Pos;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.control.*;
 import javafx.scene.effect.DropShadow;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.*;
 import javafx.scene.paint.Color;
-import javafx.scene.layout.StackPane;
-import javafx.scene.shape.Rectangle;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
 
@@ -81,7 +81,7 @@ public class CalculatorView {
     }
 
     private HBox buildHeader() {
-        StackPane icon = buildAppLogo();
+        ImageView icon = buildAppLogo();
 
         headerTitle.setFont(Font.font("Segoe UI", FontWeight.BOLD, 24));
         headerSubtitle.setFont(Font.font("Segoe UI", 12));
@@ -103,22 +103,18 @@ public class CalculatorView {
     }
 
     /**
-     * Renders a small indigo "VC" badge instead of an emoji — emoji fonts often
-     * show as an empty box on Windows, which is what users were seeing.
+     * Loads {@code /images/logo.png} from the classpath. Replace that file to
+     * swap the logo without changing any code.
      */
-    private StackPane buildAppLogo() {
-        Rectangle background = new Rectangle(40, 40);
-        background.setArcWidth(12);
-        background.setArcHeight(12);
-        background.setFill(Color.web(ACCENT));
-
-        Label monogram = new Label("VC");
-        monogram.setFont(Font.font("Segoe UI", FontWeight.BOLD, 15));
-        monogram.setTextFill(Color.WHITE);
-
-        StackPane logo = new StackPane(background, monogram);
-        logo.setMinSize(40, 40);
-        logo.setMaxSize(40, 40);
+    private ImageView buildAppLogo() {
+        ImageView logo = new ImageView();
+        var resource = getClass().getResource("/images/logo.png");
+        if (resource != null) {
+            logo.setImage(new Image(resource.toExternalForm(), true));
+        }
+        logo.setFitWidth(40);
+        logo.setFitHeight(40);
+        logo.setPreserveRatio(true);
         return logo;
     }
 

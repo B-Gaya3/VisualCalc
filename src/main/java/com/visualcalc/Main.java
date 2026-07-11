@@ -4,6 +4,7 @@ import com.visualcalc.controller.CalculatorController;
 import com.visualcalc.view.CalculatorView;
 import javafx.application.Application;
 import javafx.scene.Scene;
+import javafx.scene.image.Image;
 import javafx.stage.Stage;
 
 /**
@@ -36,6 +37,10 @@ public class Main extends Application {
         Scene scene = new Scene(view.getRoot(), 400, 600);
 
         primaryStage.setTitle("VisualCalc — Scientific Calculator & Graph Visualizer");
+        var logoStream = getClass().getResourceAsStream("/images/logo.png");
+        if (logoStream != null) {
+            primaryStage.getIcons().add(new Image(logoStream));
+        }
         primaryStage.setScene(scene);
         primaryStage.setMinWidth(380);
         primaryStage.setMinHeight(560);
