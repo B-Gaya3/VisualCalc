@@ -9,10 +9,9 @@ import java.util.List;
  * Canvas.
  *
  * Design decision worth noticing: this class does NOT write its own math
- * parser. It reuses ExpressionEvaluator by substituting a concrete number
- * everywhere it sees "x", then evaluating the resulting plain expression.
- * That keeps our parsing logic in exactly one place (Single Responsibility
- * + no duplicated code), and GraphGenerator's only job is sampling.
+ * parser. It reuses ExpressionEvaluator.evaluateWithX() so parsing logic
+ * lives in exactly one place (Single Responsibility + no duplicated code),
+ * and GraphGenerator's only job is sampling.
  */
 public class GraphGenerator {
 
@@ -45,14 +44,7 @@ public class GraphGenerator {
         return points;
     }
 
-    /**
-     * Replaces every "x" in the polynomial with a parenthesized numeric
-     * literal, e.g. "x^2-4*x" with x=3 becomes "(3.0)^2-4*(3.0)", then
-     * delegates to ExpressionEvaluator. Parentheses guard against sign
-     * errors when x itself is negative.
-     */
     private double evaluateAt(String polynomial, double x) {
-        String substituted = polynomial.replaceAll("(?i)x", "(" + x + ")");
-        return evaluator.evaluate(substituted);
+        return evaluator.evaluateWithX(polynomial, x);
     }
 }

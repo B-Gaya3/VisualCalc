@@ -1,8 +1,10 @@
 package com.visualcalc.controller;
 
 import com.visualcalc.model.Calculator;
+import com.visualcalc.utils.EquationSolver;
 import com.visualcalc.utils.ExpressionEvaluator;
 import com.visualcalc.utils.GraphGenerator;
+import com.visualcalc.utils.InequalityEvaluator;
 import com.visualcalc.view.CalculatorView;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.input.KeyCode;
@@ -32,6 +34,8 @@ public class CalculatorController {
     private final Calculator calculator = new Calculator();
     private final ExpressionEvaluator evaluator = new ExpressionEvaluator();
     private final GraphGenerator graphGenerator = new GraphGenerator();
+    private final EquationSolver equationSolver = new EquationSolver();
+    private final InequalityEvaluator inequalityEvaluator = new InequalityEvaluator();
 
     // Graph zoom state: smaller range = more "zoomed in".
     private double graphRange = 10.0;
@@ -171,21 +175,36 @@ public class CalculatorController {
     }
 
     /**
-     * Generates points for the given polynomial with GraphGenerator, then
-     * draws them onto the Canvas by mapping math coordinates (x, y) to
-     * pixel coordinates. This is the only place in the app that does
-     * pixel math, which is exactly where it belongs: the Controller,
-     * translating between the Model's world and the View's world.
+     * Routes graph input to the appropriate drawer: inequality shading,
+     * equation solving (two curves + intersection dots), or a single
+     * polynomial curve.
      */
-    private void drawGraph(String polynomial) {
-        if (polynomial == null || polynomial.isBlank()) {
-            return;
-        }
-        if (polynomial.contains("=")) {
-            showError("Enter an expression only, e.g. x^2 (no '=' sign)");
+    private void drawGraph(String input) {
+        if (input == null || input.isBlank()) {
             return;
         }
 
+        view.getGraphSolutionLabel().setText("");
+
+        if (isInequality(input)) {
+            drawInequality(input);
+        } else if (isEquation(input)) {
+            drawEquation(input);
+        } else {
+            drawPolynomial(input);
+        }
+    }
+
+    private boolean isInequality(String input) {
+        return input.contains("<=") || input.contains(">=")
+            || input.contains("<") || input.contains(">");
+    }
+
+    private boolean isEquation(String input) {
+        return input.contains("=") && !isInequality(input);
+    }
+
+    private void drawPolynomial(String polynomial) {
         GraphicsContext gc = view.getGraphCanvas().getGraphicsContext2D();
         double width = view.getGraphCanvas().getWidth();
         double height = view.getGraphCanvas().getHeight();
@@ -202,16 +221,157 @@ public class CalculatorController {
         }
 
         if (points.isEmpty()) {
-            showError("Nothing to plot — check your expression, e.g. x^2, 2*x+5, x^3-4*x");
+            showError("Nothing to plot — check your expression, e.g. x^2, 2*x+5, sin(x)");
             return;
         }
 
         double scaleX = width / (2 * graphRange);
-        // Auto-scale Y based on the largest magnitude value so tall curves still fit.
         double maxY = points.stream().mapToDouble(p -> Math.abs(p.y())).max().orElse(1);
         double scaleY = (height / 2 - 10) / Math.max(maxY, 1);
 
-        gc.setStroke(Color.web("#4285F4"));
+        strokeCurve(gc, points, scaleX, scaleY, width, height, Color.web("#4285F4"));
+    }
+
+    /**
+     * Plots LHS and RHS as separate curves, finds where they cross via
+     * EquationSolver (sign-flip scan + bisection), and marks intersections
+     * with green dots. Solved x-values are printed below the canvas.
+     */
+    private void drawEquation(String equation) {
+        GraphicsContext gc = view.getGraphCanvas().getGraphicsContext2D();
+        double width = view.getGraphCanvas().getWidth();
+        double height = view.getGraphCanvas().getHeight();
+        double step = graphRange / 100.0;
+
+        gc.clearRect(0, 0, width, height);
+        drawAxes(gc, width, height);
+
+        String[] sides;
+        List<Double> roots;
+        List<GraphGenerator.Point> lhsPoints;
+        List<GraphGenerator.Point> rhsPoints;
+        try {
+            sides = equationSolver.splitEquation(equation);
+            roots = equationSolver.solve(equation, -graphRange, graphRange, step);
+            lhsPoints = graphGenerator.generatePoints(sides[0], -graphRange, graphRange, step);
+            rhsPoints = graphGenerator.generatePoints(sides[1], -graphRange, graphRange, step);
+        } catch (RuntimeException ex) {
+            showError("Invalid equation: " + ex.getMessage());
+            return;
+        }
+
+        if (lhsPoints.isEmpty() && rhsPoints.isEmpty()) {
+            showError("Nothing to plot — check your equation, e.g. x^2=9");
+            return;
+        }
+
+        double maxY = 1;
+        for (GraphGenerator.Point p : lhsPoints) {
+            maxY = Math.max(maxY, Math.abs(p.y()));
+        }
+        for (GraphGenerator.Point p : rhsPoints) {
+            maxY = Math.max(maxY, Math.abs(p.y()));
+        }
+
+        double scaleX = width / (2 * graphRange);
+        double scaleY = (height / 2 - 10) / maxY;
+
+        strokeCurve(gc, lhsPoints, scaleX, scaleY, width, height, Color.web("#4285F4"));
+        strokeCurve(gc, rhsPoints, scaleX, scaleY, width, height, Color.web("#FF7043"));
+
+        gc.setFill(Color.web("#4CAF50"));
+        for (double root : roots) {
+            double y = equationSolver.evaluateSide(sides[0], root);
+            double pixelX = width / 2 + root * scaleX;
+            double pixelY = height / 2 - y * scaleY;
+            gc.fillOval(pixelX - 5, pixelY - 5, 10, 10);
+        }
+
+        if (roots.isEmpty()) {
+            view.getGraphSolutionLabel().setText("No solutions found in range [−"
+                + formatNumber(graphRange) + ", " + formatNumber(graphRange) + "]");
+        } else {
+            StringBuilder sb = new StringBuilder("x = ");
+            for (int i = 0; i < roots.size(); i++) {
+                if (i > 0) sb.append(", ");
+                sb.append(formatNumber(roots.get(i)));
+            }
+            view.getGraphSolutionLabel().setText(sb.toString());
+        }
+    }
+
+    /**
+     * Samples the inequality across the visible x-range and draws translucent
+     * vertical bands wherever the comparison holds.
+     */
+    private void drawInequality(String inequality) {
+        GraphicsContext gc = view.getGraphCanvas().getGraphicsContext2D();
+        double width = view.getGraphCanvas().getWidth();
+        double height = view.getGraphCanvas().getHeight();
+        double step = graphRange / 100.0;
+
+        gc.clearRect(0, 0, width, height);
+        drawAxes(gc, width, height);
+
+        InequalityEvaluator.ParsedInequality parsed;
+        List<InequalityEvaluator.Interval> intervals;
+        try {
+            parsed = inequalityEvaluator.parse(inequality);
+            intervals = inequalityEvaluator.evaluate(inequality, -graphRange, graphRange, step);
+        } catch (RuntimeException ex) {
+            showError("Invalid inequality: " + ex.getMessage());
+            return;
+        }
+
+        double scaleX = width / (2 * graphRange);
+
+        gc.setFill(Color.web("#4285F4", 0.25));
+        for (InequalityEvaluator.Interval interval : intervals) {
+            double pixelStart = width / 2 + interval.start() * scaleX;
+            double pixelEnd = width / 2 + interval.end() * scaleX;
+            gc.fillRect(Math.min(pixelStart, pixelEnd), 0,
+                Math.abs(pixelEnd - pixelStart), height);
+        }
+
+        // Plot both sides as faint reference curves so the user sees what is being compared.
+        List<GraphGenerator.Point> leftPoints =
+            graphGenerator.generatePoints(parsed.left(), -graphRange, graphRange, step);
+        List<GraphGenerator.Point> rightPoints =
+            graphGenerator.generatePoints(parsed.right(), -graphRange, graphRange, step);
+
+        double maxY = 1;
+        for (GraphGenerator.Point p : leftPoints) {
+            maxY = Math.max(maxY, Math.abs(p.y()));
+        }
+        for (GraphGenerator.Point p : rightPoints) {
+            maxY = Math.max(maxY, Math.abs(p.y()));
+        }
+        double scaleY = (height / 2 - 10) / maxY;
+
+        strokeCurve(gc, leftPoints, scaleX, scaleY, width, height, Color.web("#4285F4"));
+        strokeCurve(gc, rightPoints, scaleX, scaleY, width, height, Color.web("#FF7043", 0.6));
+
+        if (intervals.isEmpty()) {
+            view.getGraphSolutionLabel().setText("No x-values satisfy this inequality in range [−"
+                + formatNumber(graphRange) + ", " + formatNumber(graphRange) + "]");
+        } else {
+            StringBuilder sb = new StringBuilder("x ∈ ");
+            for (int i = 0; i < intervals.size(); i++) {
+                if (i > 0) sb.append(" ∪ ");
+                InequalityEvaluator.Interval iv = intervals.get(i);
+                sb.append("[").append(formatNumber(iv.start()))
+                  .append(", ").append(formatNumber(iv.end())).append("]");
+            }
+            view.getGraphSolutionLabel().setText(sb.toString());
+        }
+    }
+
+    private void strokeCurve(GraphicsContext gc, List<GraphGenerator.Point> points,
+                             double scaleX, double scaleY, double width, double height, Color color) {
+        if (points.isEmpty()) {
+            return;
+        }
+        gc.setStroke(color);
         gc.setLineWidth(2);
         gc.beginPath();
         boolean first = true;

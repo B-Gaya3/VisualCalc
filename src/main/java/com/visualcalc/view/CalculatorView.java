@@ -43,6 +43,7 @@ public class CalculatorView {
     private final Label resultLabel = new Label("0");
     private final ListView<String> historyList = new ListView<>();
     private final Canvas graphCanvas = new Canvas(340, 260);
+    private final Label graphSolutionLabel = new Label("");
     private final TextField graphInputField = new TextField();
     private final Button plotButton = new Button("Plot");
     private final Button zoomInButton = new Button("+");
@@ -186,7 +187,7 @@ public class CalculatorView {
         Label graphTitle = new Label("Polynomial Graph");
         graphTitle.setFont(Font.font("Segoe UI", FontWeight.BOLD, 16));
 
-        graphInputField.setPromptText("e.g. x^2  or  2*x+5");
+        graphInputField.setPromptText("e.g. x^2, x^2=9, x^2<9");
         graphInputField.setStyle(fieldStyle(CARD_LIGHT, TEXT_LIGHT));
         graphInputField.setPrefWidth(170);
         graphInputField.setPrefHeight(38);
@@ -202,12 +203,16 @@ public class CalculatorView {
 
         graphCanvas.setStyle("-fx-background-color: #FAFAFC; -fx-border-color: #E4E5EC; -fx-border-radius: 10; -fx-border-width: 1;");
 
+        graphSolutionLabel.setFont(Font.font("Segoe UI", 12));
+        graphSolutionLabel.setStyle("-fx-text-fill: #4CAF50; -fx-wrap-text: true;");
+        graphSolutionLabel.setMaxWidth(340);
+
         Label historyTitle = new Label("History");
         historyTitle.setFont(Font.font("Segoe UI", FontWeight.BOLD, 16));
         historyList.setPrefHeight(150);
         historyList.setStyle("-fx-background-radius: 10; -fx-border-radius: 10; -fx-border-color: #E4E5EC;");
 
-        VBox box = new VBox(12, graphTitle, graphControls, graphCanvas, historyTitle, historyList);
+        VBox box = new VBox(12, graphTitle, graphControls, graphCanvas, graphSolutionLabel, historyTitle, historyList);
         box.setPadding(new Insets(18));
         box.setPrefWidth(370);
         applyCardShadow(box);
@@ -254,6 +259,7 @@ public class CalculatorView {
         resultLabel.setStyle("-fx-text-fill: " + TEXT_LIGHT + ";");
         expressionField.setStyle(fieldStyle(BG_LIGHT, TEXT_LIGHT));
         graphInputField.setStyle(fieldStyle(BG_LIGHT, TEXT_LIGHT));
+        graphSolutionLabel.setStyle("-fx-text-fill: #4CAF50; -fx-wrap-text: true;");
     }
 
     public void applyDarkTheme() {
@@ -264,6 +270,7 @@ public class CalculatorView {
         resultLabel.setStyle("-fx-text-fill: " + TEXT_DARK + ";");
         expressionField.setStyle(fieldStyle(CARD_DARK, TEXT_DARK));
         graphInputField.setStyle(fieldStyle(CARD_DARK, TEXT_DARK));
+        graphSolutionLabel.setStyle("-fx-text-fill: #66BB6A; -fx-wrap-text: true;");
     }
 
     private String cardBaseStyle(String bg) {
@@ -290,6 +297,10 @@ public class CalculatorView {
 
     public Canvas getGraphCanvas() {
         return graphCanvas;
+    }
+
+    public Label getGraphSolutionLabel() {
+        return graphSolutionLabel;
     }
 
     public TextField getGraphInputField() {

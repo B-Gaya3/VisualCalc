@@ -20,7 +20,8 @@ import java.util.List;
  *   factor     := unary ('^' factor)?        // '^' is right-associative
  *   unary      := '-' unary | postfix
  *   postfix    := primary ('!')?
- *   primary    := NUMBER | '(' expression ')' | 'sqrt' '(' expression ')'
+ *   primary    := NUMBER | 'x' | '(' expression ')' | FUNC '(' expression ')'
+ *                 where FUNC is sqrt, sin, cos, or tan
  *
  * Lower-precedence rules (expression) sit on top and call into
  * higher-precedence rules (term, factor...), which is exactly why
@@ -32,10 +33,36 @@ public class ExpressionEvaluator {
     private List<String> tokens;
     private int position;
 
+    // When non-null, the parser treats "x" as this value. Used by
+    // GraphGenerator, EquationSolver, and InequalityEvaluator so they all
+    // share one implementation instead of three copies of regex substitution.
+    private Double xValue;
+
     /**
      * Public entry point. Example: evaluate("2+3*4") -> 14.0
      */
     public double evaluate(String expression) {
+        return evaluateInternal(expression);
+    }
+
+    /**
+     * Evaluates an expression with x substituted by a concrete value.
+     * Example: evaluateWithX("x^2+1", 3) -> 10.0
+     *
+     * This is the single shared entry point for all graph-related code —
+     * GraphGenerator, EquationSolver, and InequalityEvaluator all call here
+     * instead of doing their own string replacement.
+     */
+    public double evaluateWithX(String expression, double x) {
+        this.xValue = x;
+        try {
+            return evaluateInternal(expression);
+        } finally {
+            this.xValue = null;
+        }
+    }
+
+    private double evaluateInternal(String expression) {
         this.tokens = tokenize(expression);
         this.position = 0;
 
@@ -133,7 +160,9 @@ public class ExpressionEvaluator {
     }
 
     private boolean startsImplicitFactor(String token) {
-        return token.equals("(") || token.equals("sqrt");
+        return token.equals("(") || token.equals("sqrt")
+            || token.equals("sin") || token.equals("cos") || token.equals("tan")
+            || token.equals("x");
     }
 
     // factor := unary ('^' factor)?   -- right associative, so '^' recurses into itself
@@ -167,7 +196,7 @@ public class ExpressionEvaluator {
         return value;
     }
 
-    // primary := NUMBER | '(' expression ')' | 'sqrt' '(' expression ')'
+    // primary := NUMBER | 'x' | '(' expression ')' | FUNC '(' expression ')'
     private double parsePrimary() {
         if (position >= tokens.size()) {
             throw new IllegalArgumentException("Unexpected end of expression");
@@ -181,13 +210,21 @@ public class ExpressionEvaluator {
             return value;
         }
 
-        if (token.equals("sqrt")) {
+        if (token.equals("x")) {
+            if (xValue == null) {
+                throw new IllegalArgumentException("Unknown variable: x");
+            }
+            position++;
+            return xValue;
+        }
+
+        if (isFunction(token)) {
+            String func = token;
             position++;
             expect("(");
             double value = parseExpression();
             expect(")");
-            if (value < 0) throw new ArithmeticException("Cannot take square root of a negative number");
-            return Math.sqrt(value);
+            return applyFunction(func, value);
         }
 
         if (isNumber(token)) {
@@ -196,6 +233,24 @@ public class ExpressionEvaluator {
         }
 
         throw new IllegalArgumentException("Unexpected token: " + token);
+    }
+
+    private boolean isFunction(String token) {
+        return token.equals("sqrt") || token.equals("sin")
+            || token.equals("cos") || token.equals("tan");
+    }
+
+    private double applyFunction(String func, double value) {
+        return switch (func) {
+            case "sqrt" -> {
+                if (value < 0) throw new ArithmeticException("Cannot take square root of a negative number");
+                yield Math.sqrt(value);
+            }
+            case "sin" -> Math.sin(value);
+            case "cos" -> Math.cos(value);
+            case "tan" -> Math.tan(value);
+            default -> throw new IllegalArgumentException("Unknown function: " + func);
+        };
     }
 
     private void expect(String expected) {
