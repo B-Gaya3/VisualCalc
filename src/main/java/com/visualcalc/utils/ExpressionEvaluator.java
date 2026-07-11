@@ -1,7 +1,10 @@
 package com.visualcalc.utils;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * ExpressionEvaluator turns a raw string like "2+3*4" into a double result,
@@ -20,7 +23,7 @@ import java.util.List;
  *   factor     := unary ('^' factor)?        // '^' is right-associative
  *   unary      := '-' unary | postfix
  *   postfix    := primary ('!')?
- *   primary    := NUMBER | 'x' | '(' expression ')' | FUNC '(' expression ')'
+ *   primary    := NUMBER | VARIABLE | '(' expression ')' | FUNC '(' expression ')'
  *                 where FUNC is sqrt, sin, cos, or tan
  *
  * Lower-precedence rules (expression) sit on top and call into
@@ -29,14 +32,14 @@ import java.util.List;
  */
 public class ExpressionEvaluator {
 
+    private static final Set<String> FUNCTIONS = Set.of("sqrt", "sin", "cos", "tan");
+
     // The token stream we are currently parsing, and our read position in it.
     private List<String> tokens;
     private int position;
 
-    // When non-null, the parser treats "x" as this value. Used by
-    // GraphGenerator, EquationSolver, and InequalityEvaluator so they all
-    // share one implementation instead of three copies of regex substitution.
-    private Double xValue;
+    // When non-null, letter tokens (x, y, z, …) resolve to these values.
+    private Map<String, Double> variables;
 
     /**
      * Public entry point. Example: evaluate("2+3*4") -> 14.0
@@ -46,24 +49,46 @@ public class ExpressionEvaluator {
     }
 
     /**
-     * Evaluates an expression with x substituted by a concrete value.
-     * Example: evaluateWithX("x^2+1", 3) -> 10.0
-     *
-     * This is the single shared entry point for all graph-related code —
-     * GraphGenerator, EquationSolver, and InequalityEvaluator all call here
-     * instead of doing their own string replacement.
+     * Evaluates an expression with variables bound to concrete values.
+     * Example: evaluateWithVariables("x+y", Map.of("x", 2, "y", 3)) -> 5.0
      */
-    public double evaluateWithX(String expression, double x) {
-        this.xValue = x;
+    public double evaluateWithVariables(String expression, Map<String, Double> vars) {
+        this.variables = vars;
         try {
             return evaluateInternal(expression);
         } finally {
-            this.xValue = null;
+            this.variables = null;
         }
     }
 
+    /**
+     * Evaluates with a single independent variable bound.
+     * Example: evaluateWithVariable("y^2", "y", 3) -> 9.0
+     */
+    public double evaluateWithVariable(String expression, String variable, double value) {
+        return evaluateWithVariables(expression, Collections.singletonMap(variable, value));
+    }
+
+    /**
+     * Evaluates an expression with x substituted by a concrete value.
+     * Example: evaluateWithX("x^2+1", 3) -> 10.0
+     */
+    public double evaluateWithX(String expression, double x) {
+        return evaluateWithVariable(expression, "x", x);
+    }
+
+    /** Tokenizes an expression for variable detection and parsing. */
+    public static List<String> tokenize(String expression) {
+        return new ExpressionEvaluator().tokenizeInternal(expression);
+    }
+
+    /** True for letter identifiers that are variables, not functions. */
+    public static boolean isVariableToken(String token) {
+        return token.matches("[a-zA-Z]+") && !FUNCTIONS.contains(token);
+    }
+
     private double evaluateInternal(String expression) {
-        this.tokens = tokenize(expression);
+        this.tokens = tokenizeInternal(expression);
         this.position = 0;
 
         if (tokens.isEmpty()) {
@@ -83,7 +108,7 @@ public class ExpressionEvaluator {
      * parentheses, and the word "sqrt". We scan character by character
      * so we fully control how numbers (including decimals) are grouped.
      */
-    private List<String> tokenize(String expression) {
+    private List<String> tokenizeInternal(String expression) {
         List<String> result = new ArrayList<>();
         String clean = expression.replaceAll("\\s+", "");
         int i = 0;
@@ -160,9 +185,7 @@ public class ExpressionEvaluator {
     }
 
     private boolean startsImplicitFactor(String token) {
-        return token.equals("(") || token.equals("sqrt")
-            || token.equals("sin") || token.equals("cos") || token.equals("tan")
-            || token.equals("x");
+        return token.equals("(") || isFunction(token) || isVariable(token);
     }
 
     // factor := unary ('^' factor)?   -- right associative, so '^' recurses into itself
@@ -196,7 +219,7 @@ public class ExpressionEvaluator {
         return value;
     }
 
-    // primary := NUMBER | 'x' | '(' expression ')' | FUNC '(' expression ')'
+    // primary := NUMBER | VARIABLE | '(' expression ')' | FUNC '(' expression ')'
     private double parsePrimary() {
         if (position >= tokens.size()) {
             throw new IllegalArgumentException("Unexpected end of expression");
@@ -210,12 +233,12 @@ public class ExpressionEvaluator {
             return value;
         }
 
-        if (token.equals("x")) {
-            if (xValue == null) {
-                throw new IllegalArgumentException("Unknown variable: x");
+        if (isVariable(token)) {
+            if (variables == null || !variables.containsKey(token)) {
+                throw new IllegalArgumentException("Unknown variable: " + token);
             }
             position++;
-            return xValue;
+            return variables.get(token);
         }
 
         if (isFunction(token)) {
@@ -235,9 +258,12 @@ public class ExpressionEvaluator {
         throw new IllegalArgumentException("Unexpected token: " + token);
     }
 
+    private boolean isVariable(String token) {
+        return isVariableToken(token);
+    }
+
     private boolean isFunction(String token) {
-        return token.equals("sqrt") || token.equals("sin")
-            || token.equals("cos") || token.equals("tan");
+        return FUNCTIONS.contains(token);
     }
 
     private double applyFunction(String func, double value) {

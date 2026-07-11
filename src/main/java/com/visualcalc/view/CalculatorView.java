@@ -7,6 +7,8 @@ import javafx.scene.control.*;
 import javafx.scene.effect.DropShadow;
 import javafx.scene.layout.*;
 import javafx.scene.paint.Color;
+import javafx.scene.layout.StackPane;
+import javafx.scene.shape.Rectangle;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
 
@@ -51,6 +53,11 @@ public class CalculatorView {
     private final ToggleButton themeToggle = new ToggleButton("🌙 Dark");
     private final ToggleButton viewGraphToggle = new ToggleButton("📈 View Graph");
 
+    private final Label headerTitle = new Label("VisualCalc");
+    private final Label headerSubtitle = new Label("Scientific Calculator & Polynomial Graph Visualizer");
+    private final Label graphTitle = new Label("Polynomial Graph");
+    private final Label historyTitle = new Label("History");
+
     private final VBox calculatorCard;
     private final VBox graphAndHistoryCard;
 
@@ -74,22 +81,17 @@ public class CalculatorView {
     }
 
     private HBox buildHeader() {
-        Label icon = new Label("🧮");
-        icon.setFont(Font.font(26));
+        StackPane icon = buildAppLogo();
 
-        Label title = new Label("VisualCalc");
-        title.setFont(Font.font("Segoe UI", FontWeight.BOLD, 24));
+        headerTitle.setFont(Font.font("Segoe UI", FontWeight.BOLD, 24));
+        headerSubtitle.setFont(Font.font("Segoe UI", 12));
 
-        Label subtitle = new Label("Scientific Calculator & Polynomial Graph Visualizer");
-        subtitle.setFont(Font.font("Segoe UI", 12));
-        subtitle.setStyle("-fx-text-fill: #8A8D98;");
-
-        VBox titleBlock = new VBox(1, title, subtitle);
+        VBox titleBlock = new VBox(1, headerTitle, headerSubtitle);
         HBox titleRow = new HBox(10, icon, titleBlock);
         titleRow.setAlignment(Pos.CENTER_LEFT);
 
-        styleGhostToggle(viewGraphToggle);
-        styleGhostToggle(themeToggle);
+        styleGhostToggle(viewGraphToggle, TEXT_LIGHT, "#D5D7E0");
+        styleGhostToggle(themeToggle, TEXT_LIGHT, "#D5D7E0");
         HBox actions = new HBox(8, viewGraphToggle, themeToggle);
         actions.setAlignment(Pos.CENTER_RIGHT);
 
@@ -98,6 +100,26 @@ public class CalculatorView {
         HBox.setHgrow(titleRow, Priority.ALWAYS);
         header.setPadding(new Insets(0, 0, 16, 0));
         return header;
+    }
+
+    /**
+     * Renders a small indigo "VC" badge instead of an emoji — emoji fonts often
+     * show as an empty box on Windows, which is what users were seeing.
+     */
+    private StackPane buildAppLogo() {
+        Rectangle background = new Rectangle(40, 40);
+        background.setArcWidth(12);
+        background.setArcHeight(12);
+        background.setFill(Color.web(ACCENT));
+
+        Label monogram = new Label("VC");
+        monogram.setFont(Font.font("Segoe UI", FontWeight.BOLD, 15));
+        monogram.setTextFill(Color.WHITE);
+
+        StackPane logo = new StackPane(background, monogram);
+        logo.setMinSize(40, 40);
+        logo.setMaxSize(40, 40);
+        return logo;
     }
 
     private VBox buildCalculatorPane() {
@@ -176,18 +198,17 @@ public class CalculatorView {
         button.setOnMouseReleased(e -> button.setStyle(fullStyle));
     }
 
-    private void styleGhostToggle(ToggleButton button) {
-        String style = "-fx-background-color: transparent; -fx-border-color: #D5D7E0; "
+    private void styleGhostToggle(ToggleButton button, String textColor, String borderColor) {
+        String style = "-fx-background-color: transparent; -fx-border-color: " + borderColor + "; "
             + "-fx-border-radius: 20; -fx-background-radius: 20; -fx-padding: 6 14; "
-            + "-fx-cursor: hand; -fx-font-size: 12; -fx-text-fill: " + TEXT_LIGHT + ";";
+            + "-fx-cursor: hand; -fx-font-size: 12; -fx-text-fill: " + textColor + ";";
         button.setStyle(style);
     }
 
     private VBox buildGraphAndHistoryPane() {
-        Label graphTitle = new Label("Polynomial Graph");
         graphTitle.setFont(Font.font("Segoe UI", FontWeight.BOLD, 16));
 
-        graphInputField.setPromptText("e.g. x^2, x^2=9, x^2<9");
+        graphInputField.setPromptText("e.g. x^2, 2*sin(y), 9x+8y=90");
         graphInputField.setStyle(fieldStyle(CARD_LIGHT, TEXT_LIGHT));
         graphInputField.setPrefWidth(170);
         graphInputField.setPrefHeight(38);
@@ -207,7 +228,6 @@ public class CalculatorView {
         graphSolutionLabel.setStyle("-fx-text-fill: #4CAF50; -fx-wrap-text: true;");
         graphSolutionLabel.setMaxWidth(340);
 
-        Label historyTitle = new Label("History");
         historyTitle.setFont(Font.font("Segoe UI", FontWeight.BOLD, 16));
         historyList.setPrefHeight(150);
         historyList.setStyle("-fx-background-radius: 10; -fx-border-radius: 10; -fx-border-color: #E4E5EC;");
@@ -260,6 +280,12 @@ public class CalculatorView {
         expressionField.setStyle(fieldStyle(BG_LIGHT, TEXT_LIGHT));
         graphInputField.setStyle(fieldStyle(BG_LIGHT, TEXT_LIGHT));
         graphSolutionLabel.setStyle("-fx-text-fill: #4CAF50; -fx-wrap-text: true;");
+        headerTitle.setStyle("-fx-text-fill: " + TEXT_LIGHT + ";");
+        headerSubtitle.setStyle("-fx-text-fill: #8A8D98;");
+        graphTitle.setStyle("-fx-text-fill: " + TEXT_LIGHT + ";");
+        historyTitle.setStyle("-fx-text-fill: " + TEXT_LIGHT + ";");
+        styleGhostToggle(viewGraphToggle, TEXT_LIGHT, "#D5D7E0");
+        styleGhostToggle(themeToggle, TEXT_LIGHT, "#D5D7E0");
     }
 
     public void applyDarkTheme() {
@@ -271,6 +297,12 @@ public class CalculatorView {
         expressionField.setStyle(fieldStyle(CARD_DARK, TEXT_DARK));
         graphInputField.setStyle(fieldStyle(CARD_DARK, TEXT_DARK));
         graphSolutionLabel.setStyle("-fx-text-fill: #66BB6A; -fx-wrap-text: true;");
+        headerTitle.setStyle("-fx-text-fill: " + TEXT_DARK + ";");
+        headerSubtitle.setStyle("-fx-text-fill: #9CA3AF;");
+        graphTitle.setStyle("-fx-text-fill: " + TEXT_DARK + ";");
+        historyTitle.setStyle("-fx-text-fill: " + TEXT_DARK + ";");
+        styleGhostToggle(viewGraphToggle, TEXT_DARK, "#4B5563");
+        styleGhostToggle(themeToggle, TEXT_DARK, "#4B5563");
     }
 
     private String cardBaseStyle(String bg) {

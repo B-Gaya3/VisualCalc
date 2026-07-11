@@ -1,70 +1,91 @@
 package com.visualcalc.utils;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * InequalityEvaluator determines which x-values satisfy a single-variable
- * inequality such as "x^2<9" or "2>x".
+ * InequalityEvaluator determines where a comparison holds.
  *
- * Because this app only ever has one variable (x), an inequality here is
- * NOT a 2D shaded region like a textbook y > x² picture — it is simply
- * "which x-values make this true", i.e. a set of intervals on the x-axis.
- *
- * Algorithm:
- *   1. Parse into left expression, operator, right expression
- *   2. Sample across [xMin, xMax]
- *   3. At each sample, evaluate both sides and check the comparison
- *   4. Merge consecutive true samples into intervals for drawing
+ * One variable  → intervals on that axis (e.g. y^2<9).
+ * Two variables → shaded region in the plane (e.g. x+y<10).
  */
 public class InequalityEvaluator {
 
-    /** A contiguous x-range where the inequality holds. */
     public record Interval(double start, double end) {}
+
+    public record PlanePoint(double horizontal, double vertical) {}
 
     private static final Pattern INEQUALITY_PATTERN =
         Pattern.compile("(.+?)(<=|>=|<|>)(.+)");
 
     private final ExpressionEvaluator evaluator = new ExpressionEvaluator();
 
-    /**
-     * Finds all x-intervals within [xMin, xMax] where the inequality is true.
-     */
-    public List<Interval> evaluate(String inequality, double xMin, double xMax, double step) {
+    public List<Interval> evaluate(String inequality, String variable,
+                                   double min, double max, double step) {
         ParsedInequality parsed = parse(inequality);
 
         List<Interval> intervals = new ArrayList<>();
         Double intervalStart = null;
 
-        for (double x = xMin; x <= xMax + step / 2; x += step) {
+        for (double t = min; t <= max + step / 2; t += step) {
             boolean holds;
             try {
-                holds = holdsAt(parsed, x);
+                holds = holdsAt(parsed, variable, t);
             } catch (RuntimeException ex) {
                 if (intervalStart != null) {
-                    intervals.add(new Interval(intervalStart, x - step));
+                    intervals.add(new Interval(intervalStart, t - step));
                     intervalStart = null;
                 }
                 continue;
             }
 
             if (holds && intervalStart == null) {
-                intervalStart = x;
+                intervalStart = t;
             } else if (!holds && intervalStart != null) {
-                intervals.add(new Interval(intervalStart, x - step));
+                intervals.add(new Interval(intervalStart, t - step));
                 intervalStart = null;
             }
         }
 
         if (intervalStart != null) {
-            intervals.add(new Interval(intervalStart, xMax));
+            intervals.add(new Interval(intervalStart, max));
         }
         return intervals;
     }
 
-    /** Parses "x^2<9" into left, operator, right. */
+    /**
+     * Returns grid cells (horizontal, vertical) in math coordinates where the inequality holds.
+     */
+    public List<PlanePoint> evaluateRegion(String inequality,
+                                           String horizontalVar, String verticalVar,
+                                           double hMin, double hMax,
+                                           double vMin, double vMax,
+                                           int gridSize) {
+        ParsedInequality parsed = parse(inequality);
+        List<PlanePoint> region = new ArrayList<>();
+        double hStep = (hMax - hMin) / gridSize;
+        double vStep = (vMax - vMin) / gridSize;
+
+        for (int i = 0; i <= gridSize; i++) {
+            double h = hMin + i * hStep;
+            for (int j = 0; j <= gridSize; j++) {
+                double v = vMin + j * vStep;
+                try {
+                    if (holdsAt(parsed, horizontalVar, verticalVar, h, v)) {
+                        region.add(new PlanePoint(h, v));
+                    }
+                } catch (RuntimeException ignored) {
+                    // Skip undefined grid cells.
+                }
+            }
+        }
+        return region;
+    }
+
     public ParsedInequality parse(String inequality) {
         String clean = inequality.replaceAll("\\s+", "");
         Matcher matcher = INEQUALITY_PATTERN.matcher(clean);
@@ -82,15 +103,35 @@ public class InequalityEvaluator {
 
     public record ParsedInequality(String left, String operator, String right) {}
 
-    private boolean holdsAt(ParsedInequality parsed, double x) {
-        double leftVal = evaluator.evaluateWithX(parsed.left(), x);
-        double rightVal = evaluator.evaluateWithX(parsed.right(), x);
-        return switch (parsed.operator()) {
+    public VariableHelper.GraphContext analyzeInequality(String inequality) {
+        ParsedInequality parsed = parse(inequality);
+        return VariableHelper.analyze(parsed.left(), parsed.right());
+    }
+
+    private boolean holdsAt(ParsedInequality parsed, String variable, double value) {
+        double leftVal = evaluator.evaluateWithVariable(parsed.left(), variable, value);
+        double rightVal = evaluator.evaluateWithVariable(parsed.right(), variable, value);
+        return compare(parsed.operator(), leftVal, rightVal);
+    }
+
+    private boolean holdsAt(ParsedInequality parsed,
+                            String horizontalVar, String verticalVar,
+                            double horizontal, double vertical) {
+        Map<String, Double> bindings = new HashMap<>();
+        bindings.put(horizontalVar, horizontal);
+        bindings.put(verticalVar, vertical);
+        double leftVal = evaluator.evaluateWithVariables(parsed.left(), bindings);
+        double rightVal = evaluator.evaluateWithVariables(parsed.right(), bindings);
+        return compare(parsed.operator(), leftVal, rightVal);
+    }
+
+    private boolean compare(String operator, double leftVal, double rightVal) {
+        return switch (operator) {
             case "<" -> leftVal < rightVal;
             case ">" -> leftVal > rightVal;
             case "<=" -> leftVal <= rightVal;
             case ">=" -> leftVal >= rightVal;
-            default -> throw new IllegalArgumentException("Unknown operator: " + parsed.operator());
+            default -> throw new IllegalArgumentException("Unknown operator: " + operator);
         };
     }
 }
