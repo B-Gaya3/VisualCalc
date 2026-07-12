@@ -101,7 +101,7 @@ public class CalculatorController {
 
     private void clearAll() {
         view.getExpressionField().clear();
-        view.getResultLabel().setText("0");
+        view.showResult("0");
     }
 
     private void backspace() {
@@ -125,15 +125,15 @@ public class CalculatorController {
         try {
             double result = evaluator.evaluate(expression);
             String formatted = formatNumber(result);
-            view.getResultLabel().setText(formatted);
+            view.showResult(formatted);
             view.getHistoryList().getItems().add(0, expression + " = " + formatted);
         } catch (ArithmeticException | IllegalArgumentException ex) {
-            showError(ex.getMessage());
+            view.showError(ex.getMessage());
         }
     }
 
     private void showError(String message) {
-        view.getResultLabel().setText("Error: " + message);
+        view.showError(message);
     }
 
     private void showGraphError(String message) {

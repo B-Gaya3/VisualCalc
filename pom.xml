@@ -44,6 +44,20 @@
                 </configuration>
             </plugin>
 
+            <!-- Adds Main-Class to the JAR manifest for jpackage -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <version>3.4.2</version>
+                <configuration>
+                    <archive>
+                        <manifest>
+                            <mainClass>com.visualcalc.Main</mainClass>
+                        </manifest>
+                    </archive>
+                </configuration>
+            </plugin>
+
             <!-- Lets us run the app with: mvn javafx:run -->
             <plugin>
                 <groupId>org.openjfx</groupId>

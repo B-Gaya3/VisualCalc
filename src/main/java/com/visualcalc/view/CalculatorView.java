@@ -125,8 +125,12 @@ public class CalculatorView {
         expressionField.setStyle(fieldStyle(CARD_LIGHT, TEXT_LIGHT));
 
         resultLabel.setFont(Font.font("Segoe UI", FontWeight.BOLD, 30));
-        resultLabel.setAlignment(Pos.CENTER_RIGHT);
+        resultLabel.setAlignment(Pos.TOP_RIGHT);
+        resultLabel.setWrapText(true);
         resultLabel.setMaxWidth(Double.MAX_VALUE);
+        resultLabel.setMinHeight(48);
+        resultLabel.setPrefHeight(Region.USE_COMPUTED_SIZE);
+        resultLabel.setMaxHeight(72);
         resultLabel.setPadding(new Insets(4, 6, 8, 6));
 
         GridPane keypad = buildKeypad();
@@ -313,6 +317,18 @@ public class CalculatorView {
 
     public TextField getExpressionField() {
         return expressionField;
+    }
+
+    public void showResult(String text) {
+        resultLabel.setFont(Font.font("Segoe UI", FontWeight.BOLD, 30));
+        resultLabel.setStyle("-fx-text-fill: " + (darkMode ? TEXT_DARK : TEXT_LIGHT) + ";");
+        resultLabel.setText(text);
+    }
+
+    public void showError(String message) {
+        resultLabel.setFont(Font.font("Segoe UI", FontWeight.MEDIUM, 14));
+        resultLabel.setStyle("-fx-text-fill: #E53935; -fx-wrap-text: true;");
+        resultLabel.setText("Error: " + message);
     }
 
     public Label getResultLabel() {
