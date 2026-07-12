@@ -158,31 +158,6 @@ To create one manually: right-click `VisualCalc.exe` → **Send to** →
 Windows uses `.ico` for desktop/taskbar icons; the build script creates it
 automatically from `logo.png` if missing.
 
-### Troubleshooting packaging
-
-**App does not open when double-clicked**
-
-- The packaged runtime may be incomplete if **Windows Defender** blocked
-  `jpackage`. Add an exclusion for the project folder (`D:\VisualCalc`) in
-  **Windows Security → Virus & threat protection → Exclusions**, then rebuild:
-  ```powershell
-  .\package-app.ps1 -DesktopShortcut
-  ```
-- Verify `target\dist\VisualCalc\runtime\bin\java.exe` exists after building.
-  If missing, rebuild with Defender exclusion enabled.
-
-**PowerShell script blocked**
-
-```powershell
-Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
-# or
-powershell -ExecutionPolicy Bypass -File .\package-app.ps1 -DesktopShortcut
-```
-
-**No `.exe` visible in File Explorer**
-
-Windows may hide extensions. Enable **View → File name extensions**, or look
-for the file named **VisualCalc** with type **Application**.
 
 ## Example calculator inputs
 

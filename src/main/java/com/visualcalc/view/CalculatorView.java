@@ -42,6 +42,7 @@ public class CalculatorView {
     private final BorderPane root = new BorderPane();
 
     private final TextField expressionField = new TextField();
+    private final Label errorLabel = new Label();
     private final Label resultLabel = new Label("0");
     private final ListView<String> historyList = new ListView<>();
     private final Canvas graphCanvas = new Canvas(340, 260);
@@ -124,18 +125,22 @@ public class CalculatorView {
         expressionField.setPrefHeight(46);
         expressionField.setStyle(fieldStyle(CARD_LIGHT, TEXT_LIGHT));
 
+        errorLabel.setFont(Font.font("Segoe UI", 13));
+        errorLabel.setWrapText(true);
+        errorLabel.setAlignment(Pos.CENTER_LEFT);
+        errorLabel.setMaxWidth(Double.MAX_VALUE);
+        errorLabel.setStyle("-fx-text-fill: #E53935;");
+        errorLabel.setVisible(false);
+        errorLabel.setManaged(false);
+
         resultLabel.setFont(Font.font("Segoe UI", FontWeight.BOLD, 30));
-        resultLabel.setAlignment(Pos.TOP_RIGHT);
-        resultLabel.setWrapText(true);
+        resultLabel.setAlignment(Pos.CENTER_RIGHT);
         resultLabel.setMaxWidth(Double.MAX_VALUE);
-        resultLabel.setMinHeight(48);
-        resultLabel.setPrefHeight(Region.USE_COMPUTED_SIZE);
-        resultLabel.setMaxHeight(72);
         resultLabel.setPadding(new Insets(4, 6, 8, 6));
 
         GridPane keypad = buildKeypad();
 
-        VBox box = new VBox(12, expressionField, resultLabel, keypad);
+        VBox box = new VBox(12, expressionField, errorLabel, resultLabel, keypad);
         box.setPadding(new Insets(18));
         box.setPrefWidth(336);
         applyCardShadow(box);
@@ -276,6 +281,7 @@ public class CalculatorView {
         root.setStyle("-fx-background-color: " + BG_LIGHT + ";");
         calculatorCard.setStyle(cardBaseStyle(CARD_LIGHT) + "-fx-background-radius: 16;");
         graphAndHistoryCard.setStyle(cardBaseStyle(CARD_LIGHT) + "-fx-background-radius: 16;");
+        errorLabel.setStyle("-fx-text-fill: #E53935;");
         resultLabel.setStyle("-fx-text-fill: " + TEXT_LIGHT + ";");
         expressionField.setStyle(fieldStyle(BG_LIGHT, TEXT_LIGHT));
         graphInputField.setStyle(fieldStyle(BG_LIGHT, TEXT_LIGHT));
@@ -293,6 +299,7 @@ public class CalculatorView {
         root.setStyle("-fx-background-color: " + BG_DARK + ";");
         calculatorCard.setStyle(cardBaseStyle(CARD_DARK) + "-fx-background-radius: 16;");
         graphAndHistoryCard.setStyle(cardBaseStyle(CARD_DARK) + "-fx-background-radius: 16;");
+        errorLabel.setStyle("-fx-text-fill: #EF5350;");
         resultLabel.setStyle("-fx-text-fill: " + TEXT_DARK + ";");
         expressionField.setStyle(fieldStyle(CARD_DARK, TEXT_DARK));
         graphInputField.setStyle(fieldStyle(CARD_DARK, TEXT_DARK));
@@ -320,15 +327,21 @@ public class CalculatorView {
     }
 
     public void showResult(String text) {
+        errorLabel.setVisible(false);
+        errorLabel.setManaged(false);
+        resultLabel.setVisible(true);
+        resultLabel.setManaged(true);
         resultLabel.setFont(Font.font("Segoe UI", FontWeight.BOLD, 30));
         resultLabel.setStyle("-fx-text-fill: " + (darkMode ? TEXT_DARK : TEXT_LIGHT) + ";");
         resultLabel.setText(text);
     }
 
     public void showError(String message) {
-        resultLabel.setFont(Font.font("Segoe UI", FontWeight.MEDIUM, 14));
-        resultLabel.setStyle("-fx-text-fill: #E53935; -fx-wrap-text: true;");
-        resultLabel.setText("Error: " + message);
+        errorLabel.setText(message);
+        errorLabel.setVisible(true);
+        errorLabel.setManaged(true);
+        resultLabel.setVisible(false);
+        resultLabel.setManaged(false);
     }
 
     public Label getResultLabel() {
